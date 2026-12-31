@@ -11,37 +11,42 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
   const [mensaje, setMensaje] = useState('')
+  const [esExito, setEsExito] = useState(false)
   const [cargando, setCargando] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setCargando(true)
     setMensaje('')
+    setEsExito(false)
 
     if (modo === 'registro') {
-      // 1. Crear usuario en Supabase Auth
-      const { data, error } = await supabase.auth.signUp({ email, password })
+      // Crear usuario en Supabase Auth enviando el username para el trigger
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            username: username.trim(),
+          },
+        },
+      })
+
       if (error) {
         setMensaje(`Error al registrarse: ${error.message}`)
         setCargando(false)
         return
       }
 
-      // 2. Crear su perfil público en la tabla profiles
-      if (data.user) {
-        const { error: profileError } = await supabase
-          .from('profiles')
-          .insert([{ id: data.user.id, username: username.trim() }])
-
-        if (profileError) {
-          setMensaje(`Usuario creado, pero error en perfil: ${profileError.message}`)
-          setCargando(false)
-          return
-        }
+      // Si Confirm email está activo, data.session será null hasta que pulse el enlace
+      if (data.session) {
+        router.push('/')
+        router.refresh()
+      } else {
+        setEsExito(true)
+        setMensaje('Cuenta creada. Revisa tu correo para confirmar tu cuenta antes de iniciar sesión.')
+        setCargando(false)
       }
-
-      router.push('/')
-      router.refresh()
     } else {
       // Iniciar sesión
       const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -108,7 +113,13 @@ export default function LoginPage() {
           </div>
 
           {mensaje && (
-            <p className="text-sm text-red-600 bg-red-50 p-3 rounded-lg border border-red-200">
+            <p
+              className={`text-sm p-3 rounded-lg border ${
+                esExito
+                  ? 'text-green-700 bg-green-50 border-green-200'
+                  : 'text-red-600 bg-red-50 border-red-200'
+              }`}
+            >
               {mensaje}
             </p>
           )}
@@ -132,7 +143,11 @@ export default function LoginPage() {
               ¿Aún no tienes cuenta?{' '}
               <button
                 type="button"
-                onClick={() => { setModo('registro'); setMensaje('') }}
+                onClick={() => {
+                  setModo('registro')
+                  setMensaje('')
+                  setEsExito(false)
+                }}
                 className="font-semibold text-zinc-900 underline"
               >
                 Regístrate aquí
@@ -143,7 +158,11 @@ export default function LoginPage() {
               ¿Ya tienes cuenta?{' '}
               <button
                 type="button"
-                onClick={() => { setModo('login'); setMensaje('') }}
+                onClick={() => {
+                  setModo('login')
+                  setMensaje('')
+                  setEsExito(false)
+                }}
                 className="font-semibold text-zinc-900 underline"
               >
                 Inicia sesión
