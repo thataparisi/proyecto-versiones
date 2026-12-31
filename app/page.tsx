@@ -1,13 +1,19 @@
 import Link from 'next/link'
 import { supabase } from '../lib/supabase'
+import CuentaAtras from '../components/CuentaAtras'
+import { estaAbierto } from '../lib/config'
 
 export const dynamic = 'force-dynamic'
 
 export default async function Home() {
-  const { data: retos, error } = await supabase
-    .from('retos')
-    .select('*')
-    .order('created_at', { ascending: false })
+  const abierto = estaAbierto()
+
+  const { data: retos, error } = abierto
+    ? await supabase
+        .from('retos')
+        .select('*')
+        .order('created_at', { ascending: false })
+    : { data: null, error: null }
 
   const estiloEstado = (estado: string) => {
     switch (estado?.toLowerCase()) {
@@ -48,12 +54,21 @@ export default async function Home() {
             >
               Entrar
             </Link>
-            <Link
-              href="/escribir"
-              className="px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 transition"
-            >
-              Escribir relato
-            </Link>
+            {abierto ? (
+              <Link
+                href="/escribir"
+                className="px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 transition"
+              >
+                Escribir relato
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                className="px-4 py-2 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 transition"
+              >
+                Reservar seudónimo
+              </Link>
+            )}
           </div>
         </div>
       </nav>
@@ -62,7 +77,7 @@ export default async function Home() {
       <header className="bg-white border-b border-stone-200">
         <div className="max-w-5xl mx-auto px-6 py-16 md:py-20 text-center">
           <span className="inline-block mb-4 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium uppercase tracking-wider">
-            Comunidad de relato corto
+            {abierto ? 'Comunidad de relato corto' : 'Próxima apertura · Edición #1'}
           </span>
           <h1 className="font-serif text-4xl md:text-5xl font-bold tracking-tight text-zinc-900 max-w-2xl mx-auto leading-tight">
             Una premisa cada semana. Hasta 700 palabras.
@@ -71,17 +86,26 @@ export default async function Home() {
             Pon a prueba tu creatividad, lee 5 relatos al azar de otros participantes y recibe críticas constructivas para crecer como autor.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-4">
-            <Link
-              href="/escribir"
-              className="px-6 py-3 rounded-xl bg-zinc-900 text-white font-medium hover:bg-zinc-800 shadow-sm transition"
-            >
-              Participar en el reto actual
-            </Link>
+            {abierto ? (
+              <Link
+                href="/escribir"
+                className="px-6 py-3 rounded-xl bg-zinc-900 text-white font-medium hover:bg-zinc-800 shadow-sm transition"
+              >
+                Participar en el reto actual
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                className="px-6 py-3 rounded-xl bg-zinc-900 text-white font-medium hover:bg-zinc-800 shadow-sm transition"
+              >
+                Reservar mi seudónimo
+              </Link>
+            )}
             <a
               href="#retos-activos"
               className="px-6 py-3 rounded-xl border border-stone-300 bg-white text-zinc-800 font-medium hover:bg-stone-50 transition"
             >
-              Ver retos
+              {abierto ? 'Ver retos' : 'Ver cuenta atrás'}
             </a>
           </div>
         </div>
@@ -121,60 +145,66 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Listado de retos + Recuadro lateral de derechos de autor */}
+        {/* Listado de retos o Cuenta atrás + Recuadro lateral de derechos de autor */}
         <section id="retos-activos" className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-          {/* Columna izquierda: Retos */}
+          {/* Columna izquierda: Cuenta atrás (antes de la fecha) o Retos (cuando abre) */}
           <div className="lg:col-span-2 space-y-6">
-            <div>
-              <h2 className="font-serif text-2xl font-bold text-zinc-900">Retos activos y recientes</h2>
-              <p className="text-sm text-zinc-600 mt-1">Elige una convocatoria para leer las bases y empezar a escribir.</p>
-            </div>
-
-            {error && (
-              <p className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm">
-                Error de Supabase: {error.message}
-              </p>
-            )}
-
-            {!retos || retos.length === 0 ? (
-              <div className="p-10 bg-white rounded-2xl border border-dashed border-stone-300 text-center">
-                <p className="text-zinc-500">Aún no hay retos publicados. Vuelve pronto.</p>
-              </div>
+            {!abierto ? (
+              <CuentaAtras />
             ) : (
-              <div className="grid grid-cols-1 gap-5">
-                {retos.map((reto: any) => (
-                  <article
-                    key={reto.id}
-                    className="p-6 md:p-8 bg-white rounded-2xl border border-stone-200 shadow-sm hover:border-stone-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-6"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span
-                          className={`text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full border ${estiloEstado(reto.estado)}`}
-                        >
-                          Fase: {reto.estado}
-                        </span>
-                        <span className="text-xs text-zinc-500">Máximo 700 palabras</span>
-                      </div>
-                      <h3 className="font-serif text-2xl font-bold text-zinc-900">
-                        {reto.titulo}
-                      </h3>
-                      <p className="text-zinc-600 text-sm leading-relaxed">
-                        {reto.reglas}
-                      </p>
-                    </div>
+              <>
+                <div>
+                  <h2 className="font-serif text-2xl font-bold text-zinc-900">Retos activos y recientes</h2>
+                  <p className="text-sm text-zinc-600 mt-1">Elige una convocatoria para leer las bases y empezar a escribir.</p>
+                </div>
 
-                    <div className="shrink-0">
-                      <Link
-                        href="/escribir"
-                        className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 transition"
+                {error && (
+                  <p className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm">
+                    Error de Supabase: {error.message}
+                  </p>
+                )}
+
+                {!retos || retos.length === 0 ? (
+                  <div className="p-10 bg-white rounded-2xl border border-dashed border-stone-300 text-center">
+                    <p className="text-zinc-500">Aún no hay retos publicados. Vuelve pronto.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-5">
+                    {retos.map((reto: any) => (
+                      <article
+                        key={reto.id}
+                        className="p-6 md:p-8 bg-white rounded-2xl border border-stone-200 shadow-sm hover:border-stone-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-6"
                       >
-                        Escribir relato →
-                      </Link>
-                    </div>
-                  </article>
-                ))}
-              </div>
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span
+                              className={`text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full border ${estiloEstado(reto.estado)}`}
+                            >
+                              Fase: {reto.estado}
+                            </span>
+                            <span className="text-xs text-zinc-500">Máximo 700 palabras</span>
+                          </div>
+                          <h3 className="font-serif text-2xl font-bold text-zinc-900">
+                            {reto.titulo}
+                          </h3>
+                          <p className="text-zinc-600 text-sm leading-relaxed">
+                            {reto.reglas}
+                          </p>
+                        </div>
+
+                        <div className="shrink-0">
+                          <Link
+                            href="/escribir"
+                            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 transition"
+                          >
+                            Escribir relato →
+                          </Link>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
 
